@@ -1,6 +1,3 @@
-import os
-import psycopg2
-
 class Database:
     def __init__(self):
         self.connection = None
@@ -22,7 +19,6 @@ class Database:
 
     def submit_data(self, raw_data):
         status = 'new'
-        # Предполагается, что raw_data содержит необходимые поля для вставки
         try:
             insert_query = """
             INSERT INTO pereval_added (raw_data, status)
@@ -34,6 +30,50 @@ class Database:
         except Exception as e:
             print(f"Error inserting data: {e}")
             self.connection.rollback()
+            return None
         finally:
             self.cursor.close()
             self.connection.close()
+
+    def get_data_by_id(self, record_id):
+        try:
+            select_query = "SELECT * FROM pereval_added WHERE id = %s;"
+            self.cursor.execute(select_query, (record_id,))
+            record = self.cursor.fetchone()
+            if record:
+                return record  # Вернуть всю информацию о записи
+            return None
+        except Exception as e:
+            print(f"Error fetching data: {e}")
+            return None
+
+    def update_data(self, record_id, data):
+        try:
+            # Проверяем статус записи
+            select_query = "SELECT status FROM pereval_added WHERE id = %s;"
+            self.cursor.execute(select_query, (record_id,))
+            status = self.cursor.fetchone()
+            if not status or status[0] != 'new':
+                return False  # Запись не может быть обновлена
+
+            # Формируем запрос на обновление
+            update_query = """
+            UPDATE pereval_added SET raw_data = %s WHERE id = %s;
+            """
+            self.cursor.execute(update_query, (data['raw_data'], record_id))
+            self.connection.commit()
+            return True
+        except Exception as e:
+            print(f"Error updating data: {e}")
+            self.connection.rollback()
+            return False
+
+    def get_data_by_email(self, email):
+        try:
+            select_query = "SELECT * FROM pereval_added WHERE user_email = %s;"  # Предполагаем, что в raw_data есть поле user_email
+            self.cursor.execute(select_query, (email,))
+            records = self.cursor.fetchall()
+            return records
+        except Exception as e:
+            print(f"Error fetching data by email: {e}")
+            return []
